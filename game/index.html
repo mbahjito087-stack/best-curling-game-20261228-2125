@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aurora House — Curling Club</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: #060f24; color: #eaf2ff; overflow: hidden;
+    display: flex; flex-direction: column;
+  }
+  /* ---------- scoreboard bar ---------- */
+  header {
+    display: flex; align-items: center; gap: 14px; padding: 6px 14px;
+    background: linear-gradient(180deg, #10264f, #0a1a3a);
+    border-bottom: 2px solid #f4b942; flex: 0 0 auto; flex-wrap: wrap;
+  }
+  .brand { font-weight: 900; letter-spacing: .04em; font-size: 19px; white-space: nowrap; }
+  .brand small { display: block; font-size: 10px; letter-spacing: .34em; color: #ffd25e; font-weight: 700; }
+  .end-pill {
+    background: #0d2b5c; border: 1px solid #3d6db3; border-radius: 999px;
+    padding: 5px 13px; font-weight: 800; font-size: 14px; white-space: nowrap;
+  }
+  .end-pill b { color: #ffd25e; }
+  table.score { border-collapse: collapse; font-size: 13px; }
+  table.score th, table.score td {
+    border: 1px solid #2c4f86; padding: 2px 8px; text-align: center; min-width: 30px;
+  }
+  table.score th { background: #0d2b5c; color: #9fc4f5; font-size: 11px; }
+  table.score td.team { text-align: left; font-weight: 800; white-space: nowrap; }
+  table.score td.total { font-weight: 900; background: #12315f; font-size: 15px; }
+  .dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; border: 2px solid #e8eef7; }
+  .dot.crimson { background: #c8102e; } .dot.amber { background: #e8a013; }
+  .hammer { color: #ffd25e; font-size: 15px; }
+  .stones-left { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: #9fc4f5; }
+  .stones-left .row { display: flex; align-items: center; gap: 3px; }
+  .pip { width: 13px; height: 13px; border-radius: 50%; border: 2px solid #e8eef7; }
+  .pip.crimson { background: #c8102e; } .pip.amber { background: #e8a013; }
+  .pip.spent { opacity: .18; }
+  /* ---------- layout ---------- */
+  main { flex: 1 1 auto; display: flex; min-height: 0; }
+  #rink-wrap { flex: 1 1 auto; position: relative; min-width: 0; }
+  canvas#rink { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; touch-action: none; }
+  aside {
+    flex: 0 0 308px; background: linear-gradient(180deg, #0c1f42, #081630);
+    border-left: 2px solid #23457c; padding: 10px 13px; overflow-y: auto; overflow-x: hidden;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  aside > * { flex: 0 0 auto; }
+  #turn-banner {
+    font-size: 16px; font-weight: 900; text-align: center; padding: 7px 6px;
+    border-radius: 12px; background: #c8102e; color: #fff; line-height: 1.25;
+  }
+  #turn-banner small { display: block; font-size: 12px; font-weight: 600; opacity: .92; }
+  .group-label { font-size: 11px; font-weight: 800; letter-spacing: .18em; color: #9fc4f5; }
+  .btn-row { display: flex; gap: 6px; }
+  button {
+    font: inherit; font-weight: 700; color: #eaf2ff; background: #16315f;
+    border: 1px solid #3d6db3; border-radius: 10px; padding: 7px 4px; cursor: pointer; flex: 1; min-width: 0; font-size: 14px;
+  }
+  button:hover { background: #1d4076; }
+  button.active { background: #f4b942; color: #231a02; border-color: #ffd25e; }
+  button:disabled { opacity: .38; cursor: default; }
+  #throw-btn {
+    font-size: 18px; font-weight: 900; padding: 9px; border-radius: 14px;
+    background: linear-gradient(180deg, #ff5a6e, #c8102e); border: 2px solid #ffb3bc; color: #fff;
+  }
+  #throw-btn:disabled { background: #3a4a66; border-color: #5a6c8c; }
+  #sweep-btn { background: linear-gradient(180deg, #2b6cb8, #17457e); border-color: #7db8f0; font-size: 15px; padding: 8px; }
+  .meter { height: 14px; border-radius: 7px; background: #0a1a3a; border: 1px solid #2c4f86; overflow: hidden; }
+  .meter > div { height: 100%; width: 100%; background: linear-gradient(90deg, #40ffaa, #ffd25e, #ff5a6e); transition: width .12s linear; }
+  input[type=range] { width: 100%; height: 20px; accent-color: #f4b942; cursor: pointer; }
+  .weight-zones {
+    height: 13px; border-radius: 6px; border: 1px solid #2c4f86; position: relative;
+    background: linear-gradient(90deg,
+      #33507e 0%, #33507e 11%, #2e9e6b 11%, #2e9e6b 24%,
+      #33507e 24%, #33507e 28%, #f4b942 28%, #f4b942 41%,
+      #33507e 41%, #33507e 59%, #c8102e 59%, #c8102e 100%);
+  }
+  .zone-labels { display: flex; font-size: 10.5px; font-weight: 800; color: #9fc4f5; }
+  .zone-labels span:nth-child(1) { flex: 0 0 24%; text-align: center; color: #5fd598; }
+  .zone-labels span:nth-child(2) { flex: 0 0 20%; text-align: center; color: #ffd25e; }
+  .zone-labels span:nth-child(3) { flex: 1; text-align: center; color: #ff8a96; }
+  #weight-readout { font-size: 14px; font-weight: 800; text-align: center; }
+  #message {
+    background: rgba(13,43,92,.75); border: 1px solid #2c4f86; border-radius: 10px;
+    padding: 8px 10px; font-size: 12.5px; line-height: 1.4; min-height: 46px;
+  }
+  .keys { font-size: 11.5px; color: #8fb0dd; line-height: 1.55; }
+  .keys b { color: #eaf2ff; background: #16315f; border-radius: 4px; padding: 0 5px; }
+  /* ---------- overlays ---------- */
+  .overlay {
+    position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+    background: rgba(4,10,26,.62); z-index: 5; padding: 18px;
+  }
+  .overlay.open { display: flex; }
+  .card {
+    background: linear-gradient(180deg, #122c5c, #0a1c3e); border: 2px solid #f4b942;
+    border-radius: 18px; padding: 24px 30px; max-width: 560px; width: 100%;
+    box-shadow: 0 18px 60px rgba(0,0,0,.55); text-align: center;
+  }
+  .card h2 { font-size: 30px; font-weight: 900; margin-bottom: 8px; }
+  .card p { font-size: 15px; line-height: 1.55; color: #cfe2ff; margin-bottom: 10px; }
+  .card .big-score { font-size: 44px; font-weight: 900; margin: 6px 0; }
+  .card button { font-size: 17px; padding: 12px 22px; margin-top: 8px; }
+  .card ul { text-align: left; font-size: 14px; line-height: 1.6; color: #cfe2ff; margin: 0 0 8px 18px; }
+  @media (max-width: 900px) {
+    aside { flex-basis: 240px; }
+    .brand { font-size: 15px; }
+    table.score th, table.score td { padding: 2px 4px; min-width: 22px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">AURORA HOUSE<small>CURLING CLUB</small></div>
+  <div class="end-pill" id="end-pill">END <b>1</b> / 6</div>
+  <table class="score" id="scoreboard" aria-label="Scoreboard"></table>
+  <div class="stones-left" id="stones-left" aria-label="Stones remaining"></div>
+</header>
+<main>
+  <div id="rink-wrap">
+    <canvas id="rink"></canvas>
+    <div class="overlay" id="overlay">
+      <div class="card" id="overlay-card"></div>
+    </div>
+  </div>
+  <aside>
+    <div id="turn-banner">Your stone<small>Call the shot, skip.</small></div>
+
+    <div>
+      <div class="group-label">SHOT CALL</div>
+      <div class="btn-row" id="shot-calls">
+        <button data-shot="draw">Draw</button>
+        <button data-shot="guard">Guard</button>
+        <button data-shot="takeout">Takeout</button>
+        <button data-shot="freeze">Freeze</button>
+      </div>
+    </div>
+
+    <div>
+      <div class="group-label">WEIGHT &nbsp;<span style="letter-spacing:0;color:#5f7fae">(wheel / ↑ ↓)</span></div>
+      <div class="weight-zones"></div>
+      <div class="zone-labels"><span>GUARD</span><span>DRAW</span><span>TAKEOUT</span></div>
+      <input type="range" id="weight" min="9.2" max="21.5" step="0.05" value="13.25" aria-label="Delivery weight">
+      <div id="weight-readout">Draw weight</div>
+    </div>
+
+    <div>
+      <div class="group-label">CURL / TURN</div>
+      <div class="btn-row">
+        <button id="curl-left">⟲ Curl left (Q)</button>
+        <button id="curl-right">Curl right (E) ⟳</button>
+      </div>
+    </div>
+
+    <button id="throw-btn">🥌 THROW&nbsp; (Space)</button>
+    <button id="sweep-btn" disabled>🧹 HOLD TO SWEEP</button>
+    <div>
+      <div class="group-label">SWEEP POWER</div>
+      <div class="meter"><div id="sweep-meter"></div></div>
+    </div>
+
+    <div id="message">Welcome to Aurora House. You throw Crimson, Amber has the hammer in end 1. Aim with the mouse — the dotted line shows the curl.</div>
+
+    <div>
+      <div class="group-label">AMBER SKIP — DIFFICULTY</div>
+      <div class="btn-row" id="difficulty">
+        <button data-diff="club">Club</button>
+        <button data-diff="pro" class="active">Pro</button>
+        <button data-diff="elite">Elite</button>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button id="help-btn">? Help</button>
+      <button id="pause-btn">⏸ Pause</button>
+      <button id="mute-btn">🔊 Sound</button>
+      <button id="restart-btn">↺ Restart</button>
+    </div>
+    <div class="keys">
+      <b>Mouse</b> aim broom · <b>Wheel</b> weight · <b>←→↑↓</b> fine aim/weight<br>
+      <b>Q</b>/<b>E</b> curl · <b>Space</b> throw, then hold to sweep · <b>H</b> help · <b>P</b> pause
+    </div>
+  </aside>
+</main>
+<script src="src/config.js"></script>
+<script src="src/physics.js"></script>
+<script src="src/ai.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/render.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>
